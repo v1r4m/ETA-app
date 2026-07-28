@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../models/trip.dart';
 import '../providers/auth_provider.dart';
 import '../providers/device_provider.dart';
 import '../providers/trip_provider.dart';
 import '../providers/traccar_provider.dart';
 import '../models/place.dart';
+import '../models/device.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/eta_progress_bar.dart';
 import '../widgets/place_search_sheet.dart';
@@ -21,13 +25,13 @@ class TripDashboardScreen extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (ctx) => PlaceSearchSheet(
         onPlaceSelected: (Place place) {
-          final device = context.read<DeviceProvider>().selectedDevice;
-          if (device == null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('등록된 기기가 없습니다. 설정에서 기기를 먼저 등록해주세요.')),
-            );
-            return;
-          }
+          final deviceProvider = context.read<DeviceProvider>();
+          final device = deviceProvider.selectedDevice ??
+              Device(
+                deviceId: deviceProvider.currentLocalDeviceId,
+                label: deviceProvider.currentLocalDeviceLabel,
+              );
+
           Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => CreateTripScreen(
@@ -41,13 +45,49 @@ class TripDashboardScreen extends StatelessWidget {
     );
   }
 
-  void _shareTripLink(BuildContext context, String viewUrl) {
+  void _shareTripLink(BuildContext context, TripState trip) async {
     final serverUrl = context.read<TraccarProvider>().serverUrl;
-    final fullUrl = '$serverUrl$viewUrl';
-    Share.share(
-      '우닝이가 출발했어요! 도착 예상시간을 실시간으로 확인해보세요.\n$fullUrl',
-      subject: 'ETA 실시간 위치 공유',
-    );
+    final path = trip.viewUrl.isNotEmpty ? trip.viewUrl : '/t/${trip.token}';
+    final fullUrl = '$serverUrl$path';
+
+    // 1. Copy to clipboard
+    await Clipboard.setData(ClipboardData(text: fullUrl));
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('위치 공유 링크가 클립보드에 복사되었습니다!\n$fullUrl'),
+          action: SnackBarAction(
+            label: '링크 열기',
+            textColor: const Color(0xFF00E5FF),
+            onPressed: () {
+              launchUrl(Uri.parse(fullUrl), mode: LaunchMode.externalApplication);
+            },
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
+
+    // 2. Open native share sheet with valid non-zero sharePositionOrigin
+    try {
+      final box = context.findRenderObject() as RenderBox?;
+      Rect? sharePositionOrigin;
+      if (box != null && box.hasSize && box.size.width > 0 && box.size.height > 0) {
+        sharePositionOrigin = box.localToGlobal(Offset.zero) & box.size;
+      } else {
+        final size = MediaQuery.of(context).size;
+        sharePositionOrigin = Rect.fromLTWH(0, 0, size.width, size.height / 2);
+      }
+
+      await Share.share(
+        '우닝이가 출발했어요! 도착 예상시간을 실시간으로 확인해보세요.\n$fullUrl',
+        subject: 'ETA 실시간 위치 공유',
+        sharePositionOrigin: sharePositionOrigin,
+      );
+    } catch (e) {
+      debugPrint('Share error: $e');
+    }
   }
 
   @override
@@ -113,12 +153,12 @@ class TripDashboardScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 child: Row(
                   children: [
-                    Icon(Icons.search_rounded, color: Color(0xFF00E5FF), size: 28),
-                    SizedBox(width: 14),
+                    const Icon(Icons.search_rounded, color: Color(0xFF00E5FF), size: 28),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                        children: const [
                           Text(
                             '어디로 떠나시나요?',
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
@@ -131,7 +171,7 @@ class TripDashboardScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Icon(Icons.arrow_forward_ios_rounded, color: Colors.white38, size: 16),
+                    const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white38, size: 16),
                   ],
                 ),
               ),
@@ -200,7 +240,7 @@ class TripDashboardScreen extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
-                            onPressed: () => _shareTripLink(context, currentTrip.viewUrl),
+                            onPressed: () => _shareTripLink(context, currentTrip),
                           ),
                         ),
                         const SizedBox(width: 12),

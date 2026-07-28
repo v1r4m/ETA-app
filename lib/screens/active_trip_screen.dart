@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../models/trip.dart';
 import '../providers/trip_provider.dart';
 import '../providers/traccar_provider.dart';
 import '../widgets/interactive_map.dart';
@@ -11,13 +14,49 @@ import '../widgets/glass_card.dart';
 class ActiveTripScreen extends StatelessWidget {
   const ActiveTripScreen({Key? key}) : super(key: key);
 
-  void _shareTripLink(BuildContext context, String viewUrl) {
+  void _shareTripLink(BuildContext context, TripState trip) async {
     final serverUrl = context.read<TraccarProvider>().serverUrl;
-    final fullUrl = '$serverUrl$viewUrl';
-    Share.share(
-      '우닝이가 출발했어요! 도착 예상시간을 실시간으로 확인해보세요.\n$fullUrl',
-      subject: 'ETA 실시간 위치 공유',
-    );
+    final path = trip.viewUrl.isNotEmpty ? trip.viewUrl : '/t/${trip.token}';
+    final fullUrl = '$serverUrl$path';
+
+    // 1. Copy to clipboard
+    await Clipboard.setData(ClipboardData(text: fullUrl));
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('위치 공유 링크가 클립보드에 복사되었습니다!\n$fullUrl'),
+          action: SnackBarAction(
+            label: '링크 열기',
+            textColor: const Color(0xFF00E5FF),
+            onPressed: () {
+              launchUrl(Uri.parse(fullUrl), mode: LaunchMode.externalApplication);
+            },
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
+
+    // 2. Open native share sheet with valid non-zero sharePositionOrigin
+    try {
+      final box = context.findRenderObject() as RenderBox?;
+      Rect? sharePositionOrigin;
+      if (box != null && box.hasSize && box.size.width > 0 && box.size.height > 0) {
+        sharePositionOrigin = box.localToGlobal(Offset.zero) & box.size;
+      } else {
+        final size = MediaQuery.of(context).size;
+        sharePositionOrigin = Rect.fromLTWH(0, 0, size.width, size.height / 2);
+      }
+
+      await Share.share(
+        '우닝이가 출발했어요! 도착 예상시간을 실시간으로 확인해보세요.\n$fullUrl',
+        subject: 'ETA 실시간 위치 공유',
+        sharePositionOrigin: sharePositionOrigin,
+      );
+    } catch (e) {
+      debugPrint('Share error: $e');
+    }
   }
 
   @override
@@ -165,7 +204,7 @@ class ActiveTripScreen extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          onPressed: () => _shareTripLink(context, currentTrip.viewUrl),
+                          onPressed: () => _shareTripLink(context, currentTrip),
                         ),
                       ),
                       const SizedBox(width: 12),

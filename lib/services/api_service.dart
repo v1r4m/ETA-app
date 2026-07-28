@@ -8,6 +8,8 @@ import 'storage_service.dart';
 class ApiService {
   final StorageService _storageService;
 
+  static const String _fallbackKakaoRestKey = '83e41957a622e4ea775f38a4a7cd8c41';
+
   ApiService(this._storageService);
 
   String get _baseUrl => _storageService.getServerUrl();
@@ -27,7 +29,6 @@ class ApiService {
   void _updateCookieFromResponse(http.Response response) {
     final rawCookie = response.headers['set-cookie'];
     if (rawCookie != null) {
-      // Extract session cookie (e.g. session=...)
       final index = rawCookie.indexOf(';');
       final cookie = (index != -1) ? rawCookie.substring(0, index) : rawCookie;
       _storageService.setSessionCookie(cookie);
@@ -146,26 +147,52 @@ class ApiService {
     return null;
   }
 
-  // --- Place Search ---
+  // --- Place Search (Server Proxy + Kakao Direct Fallback) ---
 
   Future<List<Place>> searchPlaces(String query, {double? lat, double? lon}) async {
     if (query.trim().isEmpty) return [];
-    final headers = await _getHeaders();
 
-    String url = '$_baseUrl/search?q=${Uri.encodeComponent(query)}';
-    if (lat != null && lon != null) {
-      url += '&lat=$lat&lon=$lon';
+    // Try server search proxy endpoint first
+    try {
+      final headers = await _getHeaders();
+      String url = '$_baseUrl/search?q=${Uri.encodeComponent(query)}';
+      if (lat != null && lon != null) {
+        url += '&lat=$lat&lon=$lon';
+      }
+
+      final response = await http.get(Uri.parse(url), headers: headers).timeout(const Duration(seconds: 4));
+
+      if (response.statusCode == 200) {
+        final json = jsonDecode(response.body);
+        final List placesJson = json['places'] ?? [];
+        if (placesJson.isNotEmpty) {
+          return placesJson.map((p) => Place.fromJson(p)).toList();
+        }
+      }
+    } catch (_) {}
+
+    // Fallback directly to Kakao Local Search API if server proxy endpoint returns 404 or fails
+    try {
+      String kakaoUrl = 'https://dapi.kakao.com/v2/local/search/keyword.json?query=${Uri.encodeComponent(query)}&size=10';
+      if (lat != null && lon != null) {
+        kakaoUrl += '&x=$lon&y=$lat';
+      }
+
+      final res = await http.get(
+        Uri.parse(kakaoUrl),
+        headers: {'Authorization': 'KakaoAK $_fallbackKakaoRestKey'},
+      ).timeout(const Duration(seconds: 4));
+
+      if (res.statusCode == 200) {
+        final json = jsonDecode(res.body);
+        final List docs = json['documents'] ?? [];
+        return docs.map((d) => Place.fromJson(d)).toList();
+      }
+    } catch (e) {
+      print('Kakao fallback search error: $e');
     }
 
-    final response = await http.get(Uri.parse(url), headers: headers);
-
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body);
-      final List placesJson = json['places'] ?? [];
-      return placesJson.map((p) => Place.fromJson(p)).toList();
-    } else {
-      return [];
-    }
+    return [];
   }
 
   // --- Trips ---

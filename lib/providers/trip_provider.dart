@@ -101,12 +101,13 @@ class TripProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // 1. Send immediate location update to server /ingest so store.last_seen(device_id) is populated
+      await _locationService.startTracking();
+
+      // 2. Call POST /trips
       final tripState = await _apiService.createTrip(deviceId, destination);
       _currentTrip = tripState;
       _activeTrips.insert(0, tripState);
-
-      // Auto start background tracking when trip starts
-      await _locationService.startTracking();
 
       _connectSocket(tripState.token);
       _startPollingTimer();
