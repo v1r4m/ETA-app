@@ -4,7 +4,6 @@ import '../providers/auth_provider.dart';
 import '../providers/traccar_provider.dart';
 import '../widgets/glass_card.dart';
 import 'device_manage_screen.dart';
-import 'login_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({Key? key}) : super(key: key);
@@ -27,6 +26,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _urlController.dispose();
     super.dispose();
+  }
+
+  void _showEditNicknameDialog(BuildContext context, String currentName) {
+    final controller = TextEditingController(text: currentName);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1E2C),
+        title: const Text('공유 닉네임 수정', style: TextStyle(color: Colors.white)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '위치 링크 수신자에게 표시될 운전자 이름입니다.',
+              style: TextStyle(color: Colors.white60, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              style: const TextStyle(color: Colors.white),
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: '예: 운전자, 아빠, OO이 차',
+                hintStyle: const TextStyle(color: Colors.white38),
+                filled: true,
+                fillColor: const Color(0xFF2B2B3D),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('취소', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF00E5FF),
+              foregroundColor: Colors.black,
+            ),
+            onPressed: () {
+              if (controller.text.trim().isNotEmpty) {
+                context.read<AuthProvider>().updateNickname(controller.text);
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('공유 닉네임이 변경되었습니다.')),
+                );
+              }
+            },
+            child: const Text('저장'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -62,28 +120,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          auth.username ?? '계정 정보 없음',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                          auth.username,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
                         ),
-                        const Text('ETA 연결 계정', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        const Text('위치 공유 시 표시되는 운전자 이름', style: TextStyle(color: Colors.white54, fontSize: 12)),
                       ],
                     ),
                   ),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Colors.white24),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2B2B3D),
+                      foregroundColor: const Color(0xFF00E5FF),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                    onPressed: () async {
-                      await auth.logout();
-                      if (mounted) {
-                        Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute(builder: (_) => const LoginScreen()),
-                          (route) => false,
-                        );
-                      }
-                    },
-                    child: const Text('로그아웃', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    onPressed: () => _showEditNicknameDialog(context, auth.username),
+                    child: const Text('이름 변경', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -182,7 +233,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                      children: const [
                         Text('트립 출발 시 자동 위치 송신', style: TextStyle(color: Colors.white, fontSize: 15)),
                         SizedBox(height: 2),
                         Text(
@@ -194,7 +245,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   Switch.adaptive(
                     value: traccar.autoTrackOnTrip,
-                    activeColor: const Color(0xFF00E5FF),
                     onChanged: (val) {
                       traccar.setAutoTrackOnTrip(val);
                     },

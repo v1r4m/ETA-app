@@ -2,102 +2,60 @@ import 'package:flutter/foundation.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
 
-enum AuthStatus { unknown, authenticated, unauthenticated }
+enum AuthStatus { authenticated }
 
 class AuthProvider extends ChangeNotifier {
   final ApiService _apiService;
   final StorageService _storageService;
 
-  AuthStatus _status = AuthStatus.unknown;
-  String? _username;
+  AuthStatus _status = AuthStatus.authenticated;
+  String _username = '운전자';
   String? _error;
   bool _isLoading = false;
 
   AuthStatus get status => _status;
-  String? get username => _username;
+  String get username => _username;
   String? get error => _error;
   bool get isLoading => _isLoading;
-  bool get isAuthenticated => _status == AuthStatus.authenticated;
+  bool get isAuthenticated => true;
 
   AuthProvider(this._apiService, this._storageService) {
-    _checkInitialAuth();
+    _initProfile();
   }
 
-  Future<void> _checkInitialAuth() async {
-    final cookie = await _storageService.getSessionCookie();
-    final savedUser = _storageService.getSavedUsername();
-
-    if (cookie != null && cookie.isNotEmpty) {
-      _username = savedUser;
-      _status = AuthStatus.authenticated;
+  void _initProfile() {
+    final saved = _storageService.getSavedUsername();
+    if (saved != null && saved.trim().isNotEmpty) {
+      _username = saved.trim();
     } else {
-      _status = AuthStatus.unauthenticated;
+      _username = '운전자';
+      _storageService.setSavedUsername(_username);
     }
+    _status = AuthStatus.authenticated;
     notifyListeners();
   }
 
-  Future<bool> login(String username, String password) async {
-    _isLoading = true;
-    _error = null;
+  Future<void> updateNickname(String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return;
+    _username = trimmed;
+    await _storageService.setSavedUsername(trimmed);
     notifyListeners();
+  }
 
-    try {
-      final res = await _apiService.login(username, password);
-      if (res['success'] == true) {
-        _username = username;
-        _status = AuthStatus.authenticated;
-        _isLoading = false;
-        notifyListeners();
-        return true;
-      } else {
-        _error = res['error'] ?? '로그인 실패';
-        _status = AuthStatus.unauthenticated;
-        _isLoading = false;
-        notifyListeners();
-        return false;
-      }
-    } catch (e) {
-      _error = '서버 연결 실패: $e';
-      _status = AuthStatus.unauthenticated;
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
+  // Compatibility methods for previous callers
+  Future<bool> login(String username, String password) async {
+    await updateNickname(username);
+    return true;
   }
 
   Future<bool> signup(String username, String password) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      final res = await _apiService.signup(username, password);
-      if (res['success'] == true) {
-        _username = username;
-        _status = AuthStatus.authenticated;
-        _isLoading = false;
-        notifyListeners();
-        return true;
-      } else {
-        _error = res['error'] ?? '회원가입 실패';
-        _status = AuthStatus.unauthenticated;
-        _isLoading = false;
-        notifyListeners();
-        return false;
-      }
-    } catch (e) {
-      _error = '서버 연결 실패: $e';
-      _status = AuthStatus.unauthenticated;
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
+    await updateNickname(username);
+    return true;
   }
 
   Future<void> logout() async {
-    await _apiService.logout();
-    _username = null;
-    _status = AuthStatus.unauthenticated;
+    // Soft reset if needed
     notifyListeners();
   }
 }

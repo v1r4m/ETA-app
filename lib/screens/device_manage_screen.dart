@@ -50,7 +50,7 @@ class _DeviceManageScreenState extends State<DeviceManageScreen> {
               decoration: const InputDecoration(
                 labelText: '기기 별명 (선택)',
                 labelStyle: TextStyle(color: Colors.white60),
-                hintText: '예: 내 아이폰 / 우닝이 차',
+                hintText: '예: 내 아이폰 / 내 차',
                 hintStyle: TextStyle(color: Colors.white24),
               ),
             ),

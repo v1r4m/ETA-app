@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/trip.dart';
+import '../providers/auth_provider.dart';
 import '../providers/trip_provider.dart';
 import '../providers/traccar_provider.dart';
 import '../widgets/interactive_map.dart';
@@ -16,6 +17,7 @@ class ActiveTripScreen extends StatelessWidget {
 
   void _shareTripLink(BuildContext context, TripState trip) async {
     final serverUrl = context.read<TraccarProvider>().serverUrl;
+    final driverName = context.read<AuthProvider>().username;
     final path = trip.viewUrl.isNotEmpty ? trip.viewUrl : '/t/${trip.token}';
     final fullUrl = '$serverUrl$path';
 
@@ -50,7 +52,7 @@ class ActiveTripScreen extends StatelessWidget {
       }
 
       await Share.share(
-        '우닝이가 출발했어요! 도착 예상시간을 실시간으로 확인해보세요.\n$fullUrl',
+        '$driverName님이 출발했어요! 도착 예상시간을 실시간으로 확인해보세요.\n$fullUrl',
         subject: 'ETA 실시간 위치 공유',
         sharePositionOrigin: sharePositionOrigin,
       );

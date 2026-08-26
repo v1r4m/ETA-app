@@ -47,6 +47,7 @@ class TripDashboardScreen extends StatelessWidget {
 
   void _shareTripLink(BuildContext context, TripState trip) async {
     final serverUrl = context.read<TraccarProvider>().serverUrl;
+    final driverName = context.read<AuthProvider>().username;
     final path = trip.viewUrl.isNotEmpty ? trip.viewUrl : '/t/${trip.token}';
     final fullUrl = '$serverUrl$path';
 
@@ -81,7 +82,7 @@ class TripDashboardScreen extends StatelessWidget {
       }
 
       await Share.share(
-        '우닝이가 출발했어요! 도착 예상시간을 실시간으로 확인해보세요.\n$fullUrl',
+        '$driverName님이 출발했어요! 도착 예상시간을 실시간으로 확인해보세요.\n$fullUrl',
         subject: 'ETA 실시간 위치 공유',
         sharePositionOrigin: sharePositionOrigin,
       );
@@ -108,7 +109,7 @@ class TripDashboardScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '안녕하세요, ${auth.username ?? '운전자'}님 👋',
+              '안녕하세요, ${auth.username}님 👋',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             Row(
@@ -201,7 +202,7 @@ class TripDashboardScreen extends StatelessWidget {
                             border: Border.all(color: const Color(0xFF00E5FF), width: 1),
                           ),
                           child: const Text(
-                            'LIVE UNING',
+                            'LIVE ETA',
                             style: TextStyle(color: Color(0xFF00E5FF), fontSize: 11, fontWeight: FontWeight.bold),
                           ),
                         ),

@@ -24,16 +24,18 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>UIRequiresFullScreen</key>
+	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
 
-	<!-- Location & Traccar Client Background Modes -->
+	<!-- Location & Background Modes -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>실시간 도착 예상시간(ETA) 및 경로 공유를 위해 위치 접근 권한이 필요합니다.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>주행 중 앱이 백그라운드에 있을 때도 Traccar 서버로 위치를 실시간 전송하기 위해 항상 허용 권한이 필요합니다.</string>
+	<string>주행 중 앱이 백그라운드에 있을 때도 ETA 서버로 위치를 실시간 전송하기 위해 항상 허용 권한이 필요합니다.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>주행 중 백그라운드 위치 추적을 위해 항상 허용 권한이 필요합니다.</string>
 	<key>UIBackgroundModes</key>
@@ -45,6 +47,13 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
