@@ -10,6 +10,7 @@ class StorageService {
   static const String keyTrackingInterval = 'tracking_interval_sec';
   static const String keySessionCookie = 'session_cookie';
   static const String keyUsername = 'saved_username';
+  static const String keyAuthUsername = 'auth_username';
   static const String keyIsTrackingEnabled = 'is_tracking_enabled';
 
   static const String defaultServerUrl = 'https://eta.viram.dev';
@@ -107,5 +108,15 @@ class StorageService {
 
   Future<void> setSavedUsername(String username) async {
     await _prefs.setString(keyUsername, username);
+  }
+
+  // Backend account id used by the silent auto-auth.
+  // Kept apart from keyUsername so auto-auth never overwrites the nickname.
+  String? getAuthUsername() {
+    return _prefs.getString(keyAuthUsername);
+  }
+
+  Future<void> setAuthUsername(String username) async {
+    await _prefs.setString(keyAuthUsername, username);
   }
 }
