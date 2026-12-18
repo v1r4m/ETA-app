@@ -43,19 +43,4 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Compatibility methods for previous callers
-  Future<bool> login(String username, String password) async {
-    await updateNickname(username);
-    return true;
-  }
-
-  Future<bool> signup(String username, String password) async {
-    await updateNickname(username);
-    return true;
-  }
-
-  Future<void> logout() async {
-    // Soft reset if needed
-    notifyListeners();
-  }
 }

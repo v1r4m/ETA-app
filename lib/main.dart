@@ -9,7 +9,6 @@ import 'services/traccar_service.dart';
 import 'services/background_location_service.dart';
 
 import 'providers/auth_provider.dart';
-import 'providers/device_provider.dart';
 import 'providers/traccar_provider.dart';
 import 'providers/trip_provider.dart';
 
@@ -42,9 +41,6 @@ void main() async {
         Provider<BackgroundLocationService>.value(value: locationService),
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(apiService, storageService),
-        ),
-        ChangeNotifierProvider<DeviceProvider>(
-          create: (_) => DeviceProvider(apiService, storageService),
         ),
         ChangeNotifierProvider<TraccarProvider>(
           create: (_) => TraccarProvider(locationService, storageService),

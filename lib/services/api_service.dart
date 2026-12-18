@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import '../models/device.dart';
 import '../models/place.dart';
 import '../models/trip.dart';
 import 'storage_service.dart';
@@ -160,79 +159,73 @@ class ApiService {
     await _storageService.clearSessionCookie();
   }
 
-  // --- Devices ---
+  // --- Place Search ---
 
-  Future<List<Device>> getDevices() async {
-    final response = await _authed(
-      (headers) => http.get(Uri.parse('$_baseUrl/devices'), headers: headers),
-    );
-
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body);
-      final List list = json['devices'] ?? [];
-      return list.map((e) => Device.fromJson(e)).toList();
-    } else {
-      throw Exception('기기 목록을 가져오지 못했습니다. (${response.statusCode})');
-    }
-  }
-
-  Future<List<Device>> addDevice(String deviceId, String label) async {
-    final response = await _authed(
-      (headers) => http.post(
-        Uri.parse('$_baseUrl/devices'),
-        headers: headers,
-        body: jsonEncode({'device_id': deviceId, 'label': label}),
-      ),
-    );
-
-    if (response.statusCode == 201 || response.statusCode == 200) {
-      final json = jsonDecode(response.body);
-      final List list = json['devices'] ?? [];
-      return list.map((e) => Device.fromJson(e)).toList();
-    } else if (response.statusCode == 409) {
-      throw Exception('이미 등록된 기기 ID입니다.');
-    } else {
-      throw Exception('기기 등록 실패 (${response.statusCode})');
-    }
-  }
-
-  Future<List<Device>> removeDevice(String deviceId) async {
-    final response = await _authed(
-      (headers) => http.delete(
-        Uri.parse('$_baseUrl/devices/$deviceId'),
-        headers: headers,
-      ),
-    );
-
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body);
-      final List list = json['devices'] ?? [];
-      return list.map((e) => Device.fromJson(e)).toList();
-    } else {
-      throw Exception('기기 삭제 실패 (${response.statusCode})');
-    }
-  }
-
-  Future<Map<String, dynamic>?> getDeviceLocation(String deviceId) async {
-    final response = await _authed(
-      (headers) => http.get(
-        Uri.parse('$_baseUrl/devices/$deviceId/location'),
-        headers: headers,
-      ),
-    );
-
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body);
-    }
-    return null;
-  }
-
-  // --- Place Search (Server Proxy + Kakao Direct Fallback) ---
-
+  /// Keyword search alone misses addresses: for "심곡로 87" Kakao picks one
+  /// region with that road name (인천) and drops the rest (용인 수지). So an
+  /// address search runs alongside it, and its hits (named after the building
+  /// when there is one) come first.
   Future<List<Place>> searchPlaces(String query, {double? lat, double? lon}) async {
     if (query.trim().isEmpty) return [];
 
-    // Try server search proxy endpoint first
+    final results = await Future.wait([
+      _searchAddress(query, lat: lat, lon: lon),
+      _searchKeyword(query, lat: lat, lon: lon),
+    ]);
+
+    final merged = <Place>[];
+    for (final place in [...results[0], ...results[1]]) {
+      final dup = merged.any((p) =>
+          p.placeName.replaceAll(' ', '') == place.placeName.replaceAll(' ', '') &&
+          (p.lat - place.lat).abs() < 0.0005 &&
+          (p.lon - place.lon).abs() < 0.0005);
+      if (!dup) merged.add(place);
+    }
+    return merged;
+  }
+
+  Future<List<Place>> _searchAddress(String query, {double? lat, double? lon}) async {
+    try {
+      final url = 'https://dapi.kakao.com/v2/local/search/address.json'
+          '?query=${Uri.encodeComponent(query)}&size=10';
+      final res = await http.get(
+        Uri.parse(url),
+        headers: {'Authorization': 'KakaoAK $_fallbackKakaoRestKey'},
+      ).timeout(const Duration(seconds: 4));
+      if (res.statusCode != 200) return [];
+
+      final List docs = jsonDecode(res.body)['documents'] ?? [];
+      final places = docs.map((d) {
+        final road = d['road_address'] as Map<String, dynamic>?;
+        final jibun = d['address'] as Map<String, dynamic>?;
+        final roadName = (road?['address_name'] ?? '') as String;
+        final jibunName = (jibun?['address_name'] ?? '') as String;
+        final building = ((road?['building_name'] ?? '') as String).trim();
+        final addr = roadName.isNotEmpty ? roadName : (d['address_name'] ?? '') as String;
+        return Place(
+          id: 'addr:$addr',
+          placeName: building.isNotEmpty ? building : addr,
+          addressName: jibunName.isNotEmpty ? jibunName : addr,
+          roadAddressName: addr,
+          lat: double.tryParse('${d['y']}') ?? 0,
+          lon: double.tryParse('${d['x']}') ?? 0,
+        );
+      }).where((p) => p.lat != 0 && p.lon != 0).toList();
+
+      // Same street address can exist in several cities: nearest first.
+      if (lat != null && lon != null) {
+        double dist(Place p) => (p.lat - lat) * (p.lat - lat) + (p.lon - lon) * (p.lon - lon);
+        places.sort((a, b) => dist(a).compareTo(dist(b)));
+      }
+      return places;
+    } catch (e) {
+      debugPrint('Kakao address search error: $e');
+      return [];
+    }
+  }
+
+  Future<List<Place>> _searchKeyword(String query, {double? lat, double? lon}) async {
+    // Server search proxy first.
     try {
       String url = '$_baseUrl/search?q=${Uri.encodeComponent(query)}';
       if (lat != null && lon != null) {
@@ -244,15 +237,14 @@ class ApiService {
       );
 
       if (response.statusCode == 200) {
-        final json = jsonDecode(response.body);
-        final List placesJson = json['places'] ?? [];
+        final List placesJson = jsonDecode(response.body)['places'] ?? [];
         if (placesJson.isNotEmpty) {
           return placesJson.map((p) => Place.fromJson(p)).toList();
         }
       }
     } catch (_) {}
 
-    // Fallback directly to Kakao Local Search API if server proxy endpoint returns 404 or fails
+    // Fall back to Kakao keyword search directly.
     try {
       String kakaoUrl = 'https://dapi.kakao.com/v2/local/search/keyword.json?query=${Uri.encodeComponent(query)}&size=10';
       if (lat != null && lon != null) {
@@ -265,8 +257,7 @@ class ApiService {
       ).timeout(const Duration(seconds: 4));
 
       if (res.statusCode == 200) {
-        final json = jsonDecode(res.body);
-        final List docs = json['documents'] ?? [];
+        final List docs = jsonDecode(res.body)['documents'] ?? [];
         return docs.map((d) => Place.fromJson(d)).toList();
       }
     } catch (e) {
@@ -304,7 +295,7 @@ class ApiService {
   /// bodies (a redirect page or proxy error is not JSON).
   String _errorMessage(http.Response response, String fallback) {
     if (response.statusCode == 401 || response.statusCode == 403) {
-      return '서버 인증에 실패했습니다. 설정에서 서버 주소를 확인해 주세요.';
+      return '서버 인증에 실패했습니다. 잠시 후 다시 시도해 주세요.';
     }
     try {
       final json = jsonDecode(response.body);

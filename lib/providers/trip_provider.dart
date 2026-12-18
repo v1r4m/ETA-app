@@ -95,7 +95,7 @@ class TripProvider extends ChangeNotifier {
     }
   }
 
-  Future<TripState?> createTrip(String deviceId, Place destination) async {
+  Future<TripState?> createTrip(Place destination) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -105,7 +105,7 @@ class TripProvider extends ChangeNotifier {
       await _locationService.startTracking();
 
       // 2. Call POST /trips
-      final tripState = await _apiService.createTrip(deviceId, destination);
+      final tripState = await _apiService.createTrip(_storageService.getDeviceId(), destination);
       _currentTrip = tripState;
       _activeTrips.insert(0, tripState);
 
