@@ -9,6 +9,7 @@ class InteractiveMapWidget extends StatefulWidget {
   final TripDestination? destination;
   final LatLng? originLocation;
   final bool showControls;
+  final double controlsBottom;
 
   const InteractiveMapWidget({
     Key? key,
@@ -17,6 +18,7 @@ class InteractiveMapWidget extends StatefulWidget {
     this.destination,
     this.originLocation,
     this.showControls = true,
+    this.controlsBottom = 24,
   }) : super(key: key);
 
   @override
@@ -189,7 +191,7 @@ class _InteractiveMapWidgetState extends State<InteractiveMapWidget> with Single
         if (widget.showControls)
           Positioned(
             right: 16,
-            bottom: 24,
+            bottom: widget.controlsBottom,
             child: Column(
               children: [
                 if (widget.polylinePoints.isNotEmpty)

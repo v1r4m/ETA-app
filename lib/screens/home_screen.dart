@@ -196,6 +196,9 @@ class _IdleView extends StatelessWidget {
   }
 }
 
+// Cards over the map must stay readable on light map tiles.
+const _mapCardColor = Color(0xE614141F);
+
 class _ActiveTripView extends StatelessWidget {
   final TripState trip;
 
@@ -211,6 +214,20 @@ class _ActiveTripView extends StatelessWidget {
           destination: trip.destination,
           originLocation: trip.origin?.toLatLng(),
           showControls: true,
+          // Keep the recenter button above the bottom card.
+          controlsBottom: 230 + MediaQuery.of(context).padding.bottom,
+        ),
+
+        // Darken behind the status bar so it stays readable over the map.
+        Container(
+          height: MediaQuery.of(context).padding.top + 40,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xCC0D0E15), Color(0x000D0E15)],
+            ),
+          ),
         ),
 
         // Top: destination + ETA
@@ -218,6 +235,7 @@ class _ActiveTripView extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: GlassCard(
+              backgroundColor: _mapCardColor,
               padding: const EdgeInsets.fromLTRB(18, 12, 4, 12),
               child: Row(
                 children: [
@@ -273,6 +291,7 @@ class _ActiveTripView extends StatelessWidget {
           child: SafeArea(
             top: false,
             child: GlassCard(
+              backgroundColor: _mapCardColor,
               padding: const EdgeInsets.all(18),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
