@@ -198,13 +198,15 @@ class _InteractiveMapWidgetState extends State<InteractiveMapWidget> with Single
                   FloatingActionButton.small(
                     heroTag: 'fit_route',
                     backgroundColor: const Color(0xCC1E1E2C),
-                    child: const Icon(Icons.alt_route_rounded, color: Color(0xFF00E5FF)),
+                    tooltip: '전체 경로 보기',
+                    child: const Icon(Icons.zoom_out_map_rounded, color: Color(0xFF00E5FF)),
                     onPressed: _fitRoute,
                   ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
                   heroTag: 'center_location',
                   backgroundColor: const Color(0xCC1E1E2C),
+                  tooltip: '내 위치로',
                   child: const Icon(Icons.my_location_rounded, color: Colors.white),
                   onPressed: _centerCurrentLocation,
                 ),

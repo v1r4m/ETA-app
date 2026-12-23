@@ -73,7 +73,7 @@ class _PlaceSearchSheetState extends State<PlaceSearchSheet> {
               style: const TextStyle(color: Colors.white, fontSize: 16),
               autofocus: true,
               decoration: InputDecoration(
-                hintText: '장소, 주소 검색 (예: 강남역, 버베나 하우스)',
+                hintText: '장소, 주소 검색 (예: 강남역, 롯데월드타워)',
                 hintStyle: const TextStyle(color: Colors.white38),
                 prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF00E5FF)),
                 suffixIcon: _searchController.text.isNotEmpty
