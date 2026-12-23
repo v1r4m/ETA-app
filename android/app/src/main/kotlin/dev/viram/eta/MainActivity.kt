@@ -1,4 +1,4 @@
-package dev.viram.eta_app
+package dev.viram.eta
 
 import io.flutter.embedding.android.FlutterActivity
 

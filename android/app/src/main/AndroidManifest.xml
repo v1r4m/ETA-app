@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.viram.eta_app">
+    package="dev.viram.eta">
 
     <!-- Permissions for Location Tracking & Traccar Client Ingest -->
     <uses-permission android:name="android.permission.INTERNET" />

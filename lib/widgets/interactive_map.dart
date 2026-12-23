@@ -82,7 +82,7 @@ class _InteractiveMapWidgetState extends State<InteractiveMapWidget> with Single
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'dev.viram.eta_app',
+              userAgentPackageName: 'dev.viram.eta',
             ),
             // Route polyline
             if (widget.polylinePoints.isNotEmpty)
